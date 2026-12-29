@@ -3,9 +3,14 @@
 package mtp
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -294,6 +299,42 @@ type luTransport struct {
 }
 
 func openTransport(d Device) (Transport, error) {
+	tr, err := tryOpen(d)
+	if !errors.Is(err, ErrBusy) {
+		return tr, err
+	}
+	// macOS starts ptpcamerad (Image Capture) as soon as a phone is plugged in and it
+	// holds the MTP interface; launchd respawns it right after a kill. So kill it and
+	// retry at once, a few times, until we win the race.
+	for i := 0; i < 8; i++ {
+		if !killPtpcamerad() {
+			break
+		}
+		time.Sleep(time.Duration(40+i*30) * time.Millisecond)
+		if tr, err = tryOpen(d); !errors.Is(err, ErrBusy) {
+			return tr, err
+		}
+	}
+	return nil, err
+}
+
+// killPtpcamerad SIGKILLs the user's ptpcamerad processes; reports whether any was found.
+func killPtpcamerad() bool {
+	out, err := exec.Command("pgrep", "-x", "-u", strconv.Itoa(os.Getuid()), "ptpcamerad").Output()
+	if err != nil {
+		return false
+	}
+	found := false
+	for _, f := range strings.Fields(string(out)) {
+		if pid, err := strconv.Atoi(f); err == nil && pid > 1 {
+			found = true
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	}
+	return found
+}
+
+func tryOpen(d Device) (Transport, error) {
 	var h uintptr
 	var rc int32 = 1
 	found := false

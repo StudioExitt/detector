@@ -198,7 +198,7 @@ USB 감시 화면의 "파일 전송" 에서 두 위치를 나란히 열고 파�
 - **휴대폰(MTP)**: 화면 잠금을 풀고 USB 사용 모드를 **"파일 전송"** 으로 선택해야 저장소가 보입니다.
   - macOS 는 MTP 를 기본 지원하지 않으므로 **libusb 가 필요**합니다: `brew install libusb` (빌드는 그대로 cgo 없이, 실행 시 purego 로 불러옴). 없으면 화면에 안내가 표시됩니다.
   - Linux 는 usbfs(`/dev/bus/usb`)를 직접 사용합니다. root 가 아니면 udev 규칙(예: `android-udev-rules`)이 필요합니다.
-  - Android File Transfer, OpenMTP, gvfs-mtp, WebUSB 를 쓰는 브라우저 탭 등이 장치를 잡고 있으면 열 수 없습니다 → USB 장치 목록의 **모두 종료** 로 점유 프로그램을 종료한 뒤 다시 시도합니다.
+  - Android File Transfer, OpenMTP, gvfs-mtp, WebUSB 를 쓰는 브라우저 탭 등이 장치를 잡고 있으면 열 수 없습니다 → USB 장치 목록의 **모두 종료** 로 점유 프로그램을 종료한 뒤 다시 시도합니다. macOS 의 `ptpcamerad`(이미지 캡처)는 장치를 연결하면 자동으로 다시 떠서 장치를 잡기 때문에, 전송 기능이 장치를 열 때 직접 종료하고 곧바로 다시 열기를 시도합니다.
 - 서버는 인증 없이 모든 인터페이스(`:apiPort`)에서 받으므로, 같은 네트워크에서 접속 가능한 환경이면 `localDirs` 를 최소한으로 두거나 `enabled = false` 로 끄세요.
 
 ### 화면 녹화·녹음·촬영 감시 (`[detect.recording]`)

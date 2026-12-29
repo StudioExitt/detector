@@ -121,6 +121,11 @@ export default function UsbTransfer() {
               {n}
             </div>
           ))}
+          {list
+            ?.filter((l) => l.error && l.kind === 'mtp')
+            .map((l) => (
+              <BlockedRow key={l.id} l={l} onDone={locs.reload} />
+            ))}
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={mp3Only} onChange={(e) => setMp3Only(e.target.checked)} />
@@ -168,6 +173,48 @@ export default function UsbTransfer() {
         </div>
       )}
     </Card>
+  )
+}
+
+// a phone that could not be opened: show the full reason and let the user terminate whatever holds it
+function BlockedRow({ l, onDone }: { l: UsbFileLocation; onDone: () => void }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const release = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const st = await api.usbStatus()
+      const mtp = st.devices.filter((d) => d.kinds.includes('mtp'))
+      const named = mtp.filter((d) => d.name === l.name)
+      const targets = (named.length > 0 ? named : mtp).filter((d) => d.clients.length > 0)
+      if (targets.length === 0) {
+        setMsg(t('xfer.releaseNone'))
+        return
+      }
+      const count = targets.reduce((n, d) => n + d.clients.length, 0)
+      if (!confirm(t('usb.confirmReleaseDevice', { name: l.name, count }))) return
+      for (const d of targets) await api.usbRelease({ target: d.id, signal: 'kill' })
+      setMsg(t('xfer.releaseDone'))
+      onDone()
+    } catch (e) {
+      setMsg((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-500/40 dark:bg-amber-500/5">
+      <StatusIcon status="warn" className="mt-0.5 size-3.5 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <span className="font-medium">{l.name}</span> — {l.error}
+        {msg && <div className="mt-0.5 text-xs text-slate-500">{msg}</div>}
+      </div>
+      <button type="button" className={btnWarn} disabled={busy} onClick={release}>
+        {t('usb.releaseDevice')}
+      </button>
+    </div>
   )
 }
 
@@ -242,7 +289,7 @@ function Pane({
           {locations.map((l) => (
             <option key={l.id} value={l.id} disabled={!!l.error}>
               [{t(`xfer.kind.${l.kind}` as MessageKey)}] {l.name}
-              {l.error ? ` — ${l.error}` : ''}
+              {l.error ? ` — ${t('xfer.unavailable')}` : ''}
             </option>
           ))}
         </select>
